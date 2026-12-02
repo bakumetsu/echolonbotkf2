@@ -897,6 +897,17 @@ function Restart(bool bVehicleTransition)
     }
 }
 
+// T-107: the grab special move leaves a huge Velocity (log: 1790 to 3738 uu/s, real motion 0) that drives the leg
+// animation like a sprint on the spot; zero it while grabbed
+final function DropGrabVelocity()
+{
+    if (mut != None && mut.bGrabVelFix && Pawn != None)
+    {
+        Pawn.Velocity = vect(0, 0, 0);
+        Pawn.Acceleration = vect(0, 0, 0);
+    }
+}
+
 function NotifyTakeHit(Controller InstigatedBy, Vector HitLocation, int Damage, Class<DamageType> DamageType, Vector Momentum)
 {
     LastHitTime = WorldInfo.TimeSeconds;

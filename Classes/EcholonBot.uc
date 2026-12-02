@@ -1041,6 +1041,7 @@ state BreakLose
     {
         AuditStateEntry();
         AbortMove();
+        DropGrabVelocity();
         BreakFreeAttempts = 0;
         GrabStartTime = WorldInfo.TimeSeconds;
         NextEscapeAttempt = 0.0;
@@ -1063,6 +1064,7 @@ state BreakLose
     {
         AuditStateExit(NextStateName);
         SetTimer(0.0, false);
+        EchelonLog("COMBAT_GRAB_END secs=" $ string(int(WorldInfo.TimeSeconds - GrabStartTime)) $ " alive=" $ string(Pawn != None && Pawn.Health > 0) $ " freed=" $ string(KPawn != None && !KPawn.IsDoingSpecialMove(SM_GrappleVictim)));
         if (Pawn != None)
         {
             Pawn.StopFiring();
@@ -1082,6 +1084,8 @@ state BreakLose
         {
             Grabber = KPawn.InteractionPawn;
             Focus = Grabber;
+            DropGrabVelocity();
+            EchelonLog("COMBAT_GRAB_V v=" $ string(int(VSize(Pawn.Velocity))) $ " secs=" $ string(int(WorldInfo.TimeSeconds - GrabStartTime)));
 
             // Hard cap: whatever the zed count, never stay grabbed past FailsafeActivationDelay.
             // ForceBreakGrapple only ends the special moves; it deals no damage.
