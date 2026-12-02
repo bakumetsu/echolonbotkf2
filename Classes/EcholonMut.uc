@@ -1982,6 +1982,7 @@ function PlaytestTick()
 {
     local KFPlayerController PC;
     local Pawn ViewPawn;
+    local int LivingBefore;
 
     if (KF == None || KF.MyKFGRI == None)
         return;
@@ -1998,13 +1999,14 @@ function PlaytestTick()
         }
         if (WorldInfo.NetMode == NM_DedicatedServer && GetPlaytestHuman() == None)
         {
-            // The client run starts wave 1 with every bot in; wave size follows the living count at wave start.
-            if (!bPlaytestServerStarted && KF.NumBots < NumBots && WorldInfo.TimeSeconds < 40.0)
-                return;
             if (!bPlaytestServerStarted)
             {
                 bPlaytestServerStarted = true;
-                EchelonLog("PLAYTEST_SERVER_START no human, StartMatch");
+                // The client run starts wave 1 with every bot counted; wave size follows the living count at wave start.
+                LivingBefore = KF.GetLivingPlayerCount();
+                KF.ForceLivingPlayerCount(NumBots);
+                EchelonLog("PLAYTEST_SERVER_START no human, StartMatch living_before=" $ string(LivingBefore)
+                    $ " living_after=" $ string(KF.GetLivingPlayerCount()));
                 KF.StartMatch();
             }
             return;
