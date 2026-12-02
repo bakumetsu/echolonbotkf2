@@ -394,6 +394,7 @@ var transient float PlaytestZeroSince;          // when the last living bot was 
 var transient bool bPlaytestStarted;           // the match has begun at least once
 var transient bool bPlaytestDone;            // PLAYTEST_DONE logged, the game is about to quit
 var transient bool bPlaytestReadyLogged;     // PLAYTEST_READY logged once
+var transient bool bPlaytestServerStarted;   // dedicated server, no human: StartMatch called once
 
 function EchelonLog(string Msg)
 {
@@ -1929,6 +1930,12 @@ function PlaytestQuit()
 {
     local PlayerController PC;
 
+    if (WorldInfo.NetMode == NM_DedicatedServer)
+    {
+        ConsoleCommand("exit");
+        return;
+    }
+
     PC = WorldInfo.GetALocalPlayerController();
     if (PC != None)
     {
@@ -1972,6 +1979,16 @@ function PlaytestTick()
         if (bPlaytestStarted)
         {
             PlaytestCheckWaveEnd();
+            return;
+        }
+        if (WorldInfo.NetMode == NM_DedicatedServer && GetPlaytestHuman() == None)
+        {
+            if (!bPlaytestServerStarted)
+            {
+                bPlaytestServerStarted = true;
+                EchelonLog("PLAYTEST_SERVER_START no human, StartMatch");
+                KF.StartMatch();
+            }
             return;
         }
         PlaytestAutoReady();
