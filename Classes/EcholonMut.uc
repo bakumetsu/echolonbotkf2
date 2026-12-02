@@ -1982,7 +1982,6 @@ function PlaytestTick()
 {
     local KFPlayerController PC;
     local Pawn ViewPawn;
-    local int LivingBefore;
 
     if (KF == None || KF.MyKFGRI == None)
         return;
@@ -2002,11 +2001,7 @@ function PlaytestTick()
             if (!bPlaytestServerStarted)
             {
                 bPlaytestServerStarted = true;
-                // The client run starts wave 1 with every bot counted; wave size follows the living count at wave start.
-                LivingBefore = KF.GetLivingPlayerCount();
-                KF.ForceLivingPlayerCount(NumBots);
-                EchelonLog("PLAYTEST_SERVER_START no human, StartMatch living_before=" $ string(LivingBefore)
-                    $ " living_after=" $ string(KF.GetLivingPlayerCount()));
+                EchelonLog("PLAYTEST_SERVER_START no human, StartMatch");
                 KF.StartMatch();
             }
             return;
@@ -3173,6 +3168,14 @@ function BroadcastSpottedEnemy(int GroupID, Pawn Spotted)
     }
 }
 
+// A dedicated server playtest starts wave 1 before the bots join: scale by the bot target, as the client run does.
+final function int WaveScaleBots()
+{
+    if (WorldInfo.NetMode == NM_DedicatedServer && bPlaytestServerStarted && KF.NumBots < NumBots)
+        return NumBots;
+    return KF.NumBots;
+}
+
 function CheckWave()
 {
     if (bRemoteShopActive && KF.MyKFGRI.bTraderIsOpen && !IsTimerActive('RemoteShopSweep'))
@@ -3196,7 +3199,7 @@ function CheckWave()
         bNewWave = true;
         if ((ZedCountScaling > 0.0) && KF.SpawnManager.WaveTotalAI > 4)
         {
-            KF.SpawnManager.WaveTotalAI *= (1.0 + (float(KF.NumBots) * ZedCountScaling));
+            KF.SpawnManager.WaveTotalAI *= (1.0 + (float(WaveScaleBots()) * ZedCountScaling));
             KF.MyKFGRI.AIRemaining = KF.SpawnManager.WaveTotalAI;
             KF.MyKFGRI.WaveTotalAICount = KF.SpawnManager.WaveTotalAI;
         }
