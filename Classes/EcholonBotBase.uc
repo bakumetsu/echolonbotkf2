@@ -193,6 +193,7 @@ var transient float NavRrLogTime;      // when it was logged
 var transient float SerpentineTime;
 var transient float NextGrenadeTimer;
 var transient float EnemyEncounterTime;
+var transient float HitRepickTime;         // T-108: last re-pick from NotifyTakeHit
 var transient float LastHitTime;           // when NotifyTakeHit last fired (remote shop waits 2 s after a hit)
 var transient float NextRemoteDeferLog;    // throttle for SHOP_REMOTE_DEFER
 var transient float NextShoppingTime;
@@ -899,6 +900,13 @@ function Restart(bool bVehicleTransition)
 function NotifyTakeHit(Controller InstigatedBy, Vector HitLocation, int Damage, Class<DamageType> DamageType, Vector Momentum)
 {
     LastHitTime = WorldInfo.TimeSeconds;
+    // T-108: a bot idle in PickNextMove (tether hold) ignored hits for up to 13 s; re-pick at once
+    if (mut != None && mut.bHitRepick && IsInState('PickNextMove') && WorldInfo.TimeSeconds - HitRepickTime >= 0.5)
+    {
+        HitRepickTime = WorldInfo.TimeSeconds;
+        EchelonLog("COMBAT_HIT_REPICK hp=" $ string(Pawn.Health) $ " enemy=" $ string(Enemy != None));
+        PickCombatStyle();
+    }
     if ((InstigatedBy != None) && (InstigatedBy.Pawn != None))
     {
         SetEnemy(InstigatedBy.Pawn);

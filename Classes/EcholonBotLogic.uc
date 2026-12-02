@@ -2036,6 +2036,11 @@ function bool TetherHoldNow()
         TetherHoldEnd("enemy");
         return false;
     }
+    if (mut.bHitRepick && WorldInfo.TimeSeconds - LastHitTime < 2.0)
+    {
+        TetherHoldEnd("hit");
+        return false;
+    }
     if (TetherHoldAnchor != None && TetherHoldAnchor != AssignedAnchor)
     {
         TetherHoldEnd("anchor");
