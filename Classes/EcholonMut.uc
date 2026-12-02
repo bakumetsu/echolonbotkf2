@@ -1998,6 +1998,9 @@ function PlaytestTick()
         }
         if (WorldInfo.NetMode == NM_DedicatedServer && GetPlaytestHuman() == None)
         {
+            // The client run starts wave 1 with every bot in; wave size follows the living count at wave start.
+            if (!bPlaytestServerStarted && KF.NumBots < NumBots && WorldInfo.TimeSeconds < 40.0)
+                return;
             if (!bPlaytestServerStarted)
             {
                 bPlaytestServerStarted = true;
