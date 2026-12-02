@@ -1962,11 +1962,26 @@ final function PlaytestAutoReady()
     }
 }
 
+// Every 10 s: the line the log tools split waves and trader time by.
+final function PlaytestHeartbeat(string HumanState)
+{
+    local int BotsAlive;
+
+    if (WorldInfo.TimeSeconds < PlaytestNextReportTime)
+        return;
+
+    PlaytestNextReportTime = WorldInfo.TimeSeconds + 10.0;
+    BotsAlive = PlaytestCountBotsAlive();
+    EchelonLog("PLAYTEST_HEARTBEAT wave=" $ string(KF.MyKFGRI.WaveNum) $ " trader=" $ string(KF.MyKFGRI.bTraderIsOpen)
+        $ " over=" $ string(KF.MyKFGRI.bMatchIsOver) $ " state=" $ string(KF.GetStateName())
+        $ " living=" $ string(KF.GetLivingPlayerCount()) $ " bots_alive=" $ string(BotsAlive)
+        $ " zeds_left=" $ string(KF.AIAliveCount) $ " human_state=" $ HumanState);
+}
+
 function PlaytestTick()
 {
     local KFPlayerController PC;
     local Pawn ViewPawn;
-    local int BotsAlive;
 
     if (KF == None || KF.MyKFGRI == None)
         return;
@@ -2001,7 +2016,15 @@ function PlaytestTick()
 
     PC = GetPlaytestHuman();
     if (PC == None)
+    {
+        // A dedicated server has no human: it still runs the stuck-wave check and the heartbeat the log tools count frames by.
+        if (WorldInfo.NetMode == NM_DedicatedServer)
+        {
+            PlaytestCheckStuckWave();
+            PlaytestHeartbeat("none");
+        }
         return;
+    }
 
     if (PC.Pawn != None)
     {
@@ -2023,15 +2046,7 @@ function PlaytestTick()
         PlaytestCamCycleStep(PC);
     }
 
-    if (WorldInfo.TimeSeconds >= PlaytestNextReportTime)
-    {
-        PlaytestNextReportTime = WorldInfo.TimeSeconds + 10.0;
-        BotsAlive = PlaytestCountBotsAlive();
-        EchelonLog("PLAYTEST_HEARTBEAT wave=" $ string(KF.MyKFGRI.WaveNum) $ " trader=" $ string(KF.MyKFGRI.bTraderIsOpen)
-            $ " over=" $ string(KF.MyKFGRI.bMatchIsOver) $ " state=" $ string(KF.GetStateName())
-            $ " living=" $ string(KF.GetLivingPlayerCount()) $ " bots_alive=" $ string(BotsAlive)
-            $ " zeds_left=" $ string(KF.AIAliveCount) $ " human_state=" $ string(PC.GetStateName()));
-    }
+    PlaytestHeartbeat(string(PC.GetStateName()));
 }
 
 // Swap the skip-trader vote for one that only counts humans (see bBotsCountInSkipTraderVote).
