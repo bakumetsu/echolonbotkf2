@@ -310,6 +310,18 @@ var() config bool bEnableFastTraceHealing;
 // Set bDisableAuditLog=True in the mutator's ini section to silence every [EcholonAudit] log line.
 // Off by default (logs on) so a missing ini key keeps the debug trail.
 var() config bool bDisableAuditLog;
+// D-27: True = KFEcholonLog.ini is written at start and decides what the mod logs (a master switch plus one switch per area). False = LOG_WHEN_NO_MASTER_INI decides.
+var() config bool bLogMasterIni;
+// What the mod logs when bLogMasterIni is False: true = everything (today's behaviour). The Workshop release flips it to false.
+const LOG_WHEN_NO_MASTER_INI = true;
+var transient EcholonLogCfg LogCfg;
+var transient EcholonLogAreas LogAreaTable;
+var transient int LogMask;                    // bit n = area n is on (bit 0, core, is always set)
+var transient bool bLogOff;                   // true = no line at all
+var transient bool bLogMaskAll;               // true = every area is on: no prefix lookup per line
+var transient bool bLogForced;                // ?LogAreas= is on the map URL
+var transient string LogSource;
+var transient string LogUnknownAreas;         // names in ?LogAreas= that match no area (named in LOG_CONFIG)
 // Test-only (playtest): above 0, the playtest presses "next bot" on the spectator camera every this many seconds,
 // so the bot cycle can be proven from the log. 0 = off (normal play and normal playtests are unchanged).
 var() config float PlaytestCamCycleSecs;
@@ -396,9 +408,103 @@ var transient bool bPlaytestDone;            // PLAYTEST_DONE logged, the game i
 var transient bool bPlaytestReadyLogged;     // PLAYTEST_READY logged once
 var transient bool bPlaytestServerStarted;   // dedicated server, no human: StartMatch called once
 
+// D-27: the log gate. Rules in order: ?LogAreas= (forced), bDisableAuditLog, bLogMasterIni (ini switches) or LOG_WHEN_NO_MASTER_INI.
+function bool LogAllowed(string Msg)
+{
+    local int Area;
+
+    if (bLogOff)
+        return false;
+    if (bLogMaskAll)
+        return true;
+    if (LogAreaTable == None)
+        return true;
+    Area = LogAreaTable.AreaOf(Msg);
+    return (LogMask & (1 << Area)) != 0;
+}
+
+// Builds LogMask, bLogOff and bLogMaskAll from the ini and the URL options. Returns the LOG_CONFIG source: ini, url or default.
+function string BuildLogGate(string Options)
+{
+    local string Opt, Source, Unknown;
+    local array<string> Parts;
+    local int I, Idx, Full;
+
+    Full = (1 << class'EcholonLogAreas'.const.AREA_COUNT) - 1;
+    bLogForced = class'GameInfo'.static.HasOption(Options, "LogAreas");
+    bLogOff = false;
+    LogMask = Full;
+    Source = "default";
+    if (bLogForced)
+    {
+        Source = "url";
+        Opt = class'GameInfo'.static.ParseOption(Options, "LogAreas");
+        if (Opt ~= "all" || Opt == "")
+        {
+            LogMask = Full;
+        }
+        else
+        {
+            LogMask = 1;
+            if (!(Opt ~= "none"))
+            {
+                ParseStringIntoArray(Opt, Parts, ",", true);
+                for (I = 0; I < Parts.Length; I++)
+                {
+                    Idx = LogAreaTable.IndexOfName(Parts[I]);
+                    if (Idx > 0)
+                        LogMask = LogMask | (1 << Idx);
+                    else
+                    {
+                        if (Unknown != "")
+                            Unknown = Unknown $ ",";
+                        Unknown = Unknown $ Parts[I];
+                    }
+                }
+            }
+        }
+        LogUnknownAreas = Unknown;
+    }
+    else if (bDisableAuditLog)
+    {
+        bLogOff = true;
+    }
+    else if (bLogMasterIni && LogCfg != None)
+    {
+        Source = "ini";
+        bLogOff = !LogCfg.bLogAll;
+        LogMask = LogCfg.AreaMask();
+    }
+    else if (!LOG_WHEN_NO_MASTER_INI)
+    {
+        bLogOff = true;
+    }
+    bLogMaskAll = (LogMask == Full);
+    return Source;
+}
+
+function string LogAreaList()
+{
+    local string Result;
+    local int I;
+
+    for (I = 1; I < class'EcholonLogAreas'.const.AREA_COUNT; I++)
+    {
+        if ((LogMask & (1 << I)) != 0)
+        {
+            if (Result != "")
+                Result = Result $ ",";
+            Result = Result $ LogAreaTable.AreaNames[I];
+        }
+    }
+    if (Result == "")
+        Result = "none";
+    return Result;
+}
+
 function EchelonLog(string Msg)
 {
-    if (WorldInfo == None || bDisableAuditLog)
+    if (WorldInfo == None || !LogAllowed(Msg))
         return;
     if (Left(Msg, 6) ~= "ORDER_")
     {
@@ -574,6 +680,17 @@ function PostBeginPlay()
         WaveSprintConfigVer = 1;
         SaveConfig();
     }
+
+    // D-27: the log gate exists from the first line. The ini object is made only when bLogMasterIni is true; LogCfgVer
+    // stamps the defaults (every switch true) so the file is written once and later hand edits survive.
+    LogAreaTable = new class'EcholonBot.EcholonLogAreas';
+    LogAreaTable.Init();
+    if (bLogMasterIni)
+    {
+        LogCfg = new class'EcholonBot.EcholonLogCfg';
+        LogCfg.EnsureDefaults();
+    }
+    BuildLogGate("");
 
     // Follow-owns-move (T-64) is on by default: the first time FollowOwnConfigVer is below 1 it is switched on and saved, so a user who turns it off later keeps that choice.
     if (FollowOwnConfigVer < 1)
@@ -1349,7 +1466,15 @@ function ZedRoleTick()
 
 function InitMutator(string Options, out string ErrorMessage)
 {
+    local string LogCfgLine;
+
     super.InitMutator(Options, ErrorMessage);
+
+    LogSource = BuildLogGate(Options);
+    LogCfgLine = "LOG_CONFIG source=" $ LogSource $ " masterini=" $ string(bLogMasterIni) $ " logall=" $ string(!bLogOff) $ " areas=" $ LogAreaList();
+    if (LogUnknownAreas != "")
+        LogCfgLine = LogCfgLine $ " unknown=" $ LogUnknownAreas;
+    EchelonLog(LogCfgLine);
 
     bRemoteShopActive = bRemoteShop;
     if (class'GameInfo'.static.HasOption(Options, "RemoteShop"))

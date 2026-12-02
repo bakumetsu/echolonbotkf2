@@ -3351,7 +3351,7 @@ final function BuildTraderRoamNodes(Actor Trader)
             TraderRoamHome = N;
         }
     }
-    `log("[EcholonAudit] " $ LogTag() $ " TRADER_ROAM_LIST nodes=" $ string(TraderRoamNodes.Length) $ " trader=" $ string(Trader.Name));
+    EchelonLog("TRADER_ROAM_LIST nodes=" $ string(TraderRoamNodes.Length) $ " trader=" $ string(Trader.Name));
 }
 
 // True when N is a roam goal of the trader that is open now (a goal kept from before the trader opened can
@@ -3393,7 +3393,7 @@ final function NavigationPoint PickTraderRoamGoal()
         BuildTraderRoamNodes(Trader);
     if (TraderRoamNodes.Length == 0)
     {
-        `log("[EcholonAudit] " $ LogTag() $ " TRADER_ROAM_EMPTY");
+        EchelonLog("TRADER_ROAM_EMPTY");
         return None;
     }
     for (Tries = 0; Tries < TRADER_ROAM_PICK_TRIES; Tries++)
@@ -3411,13 +3411,13 @@ final function NavigationPoint PickTraderRoamGoal()
         // NextHop == N means directly reachable: no route to judge.
         if (NextHop != N && RouteDist > (Straight * TRADER_ROAM_ROUTE_SLACK) + TRADER_ROAM_ROUTE_EXTRA)
             continue;
-        `log("[EcholonAudit] " $ LogTag() $ " TRADER_ROAM goal=" $ string(N.Name)
+        EchelonLog("TRADER_ROAM goal=" $ string(N.Name)
             $ " dist2d=" $ string(int(VSize2D(N.Location - Trader.Location)))
             $ " dz=" $ string(int(N.Location.Z - Trader.Location.Z))
             $ " route=" $ string(int(RouteDist)) $ " straight=" $ string(int(Straight)));
         return N;
     }
-    `log("[EcholonAudit] " $ LogTag() $ " TRADER_ROAM_FALLBACK tries=" $ string(TRADER_ROAM_PICK_TRIES));
+    EchelonLog("TRADER_ROAM_FALLBACK tries=" $ string(TRADER_ROAM_PICK_TRIES));
     return TraderRoamHome;
 }
 
@@ -4245,7 +4245,7 @@ function bool IsBossWaveActive()
 
 function EchelonLog(string Msg)
 {
-	if (WorldInfo == None || (mut != None && mut.bDisableAuditLog))
+	if (WorldInfo == None || (mut != None && !mut.LogAllowed(Msg)))
 	{
 		return;
 	}

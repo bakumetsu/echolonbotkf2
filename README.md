@@ -5,7 +5,7 @@ A ground-up rewrite of the KF2Bots single-player bot mod for Killing Floor 2 (UE
 ## Layout
 
 ```
-Classes/              the mod's UnrealScript source (20 classes)
+Classes/              the mod's UnrealScript source (22 classes)
 avatars/              bot avatar server and the KF2-Avatars launcher source, plus the player setup steps (see avatars/README.md)
 docs/ARCHITECTURE.md  class chain, milestone plan, every class's symbols, single-writer rules
 ```
@@ -57,6 +57,10 @@ The traffic table is off by default. The ini key `TrafficMode` (0 off, 1 shadow)
 The remaining URL switches are all on by default and each is turned off for one match with `=0`: `?ShopFix=0` (a bot that set the trader aside no longer picks GoShopping again every frame), `?BashGuard=0` (`FireWeaponAt` skips the bash on zeds that must not be bashed), `?SlotYield=0` (a grunt's squad-slot move is skipped while a bot state owns movement), `?TetherHold=0` (a squad leader standing on its reached tether anchor holds there up to 15 s, then gets 10 s of no hold), `?CampZ=0` (the Camp slot is accepted within 50 uu in 2D and 90 uu in height). Also `bWaveSprint` (ini, on by default, written once by `WaveSprintConfigVer`): bots sprint to hold zones (leaders too), follow a sprinting leader, and sprint when retreating; never while firing or reloading. Logged as `SPRINT_WAVE on why=... state=` and `SPRINT_WAVE off dur=`. The Doshinegun is banned from the bot trader list (it spends dosh as ammo), logged as `SHOP_BAN`.
 
 Four more switches are off by default and set per match in the URL. `?ZedCoordShadow=1` turns on the zed coordinator (`EcholonZedCoord`, with the zed table `EcholonZedProfile`): it plans which bot should deal with which big zed and only logs the plan (`ZED_*` lines), so bots behave exactly as before. `?ZedTarget=1` is the older special-zed target switch (`0` forces it off); it also runs the coordinator tick. `?RetreatFace=1`: a retreating bot stops facing a far, non-blocking retreat target (logged as `RETREAT_FACE_MOVE`). `?ObjPickGuard=1`: the hub does not pick DoObjective while the objective goal is skip-listed or node-blocked. Each switch logs its state at start (`ZEDCOORD_CONFIG` for the two zed switches, `RETREATFACE_CONFIG`, `OBJPICKGUARD_CONFIG`). Details are in `docs/ARCHITECTURE.md` ("Zed coordinator").
+
+## Logging
+
+By default the mod writes every log line (`[EcholonAudit]`) and `bDisableAuditLog=True` in `KFEcholonBot.ini` silences all of them. To choose what is logged, set `bLogMasterIni=True` in `KFEcholonBot.ini` and start the game once. The mod then writes `KFGame\Config\KFEcholonLog.ini` with `bLogAll` (top switch: False means no line at all) and one switch per area: `bLogCombat`, `bLogTargeting`, `bLogHeal`, `bLogNav`, `bLogNavData`, `bLogTrace`, `bLogTraffic`, `bLogZones`, `bLogSquad`, `bLogObjective`, `bLogTrader`, `bLogLook`, `bLogSpawn`, `bLogAvatar`, `bLogMisc`. Edit the values (do not delete lines) and restart the match; areas added in a later version are switched on for you and your other choices stay. The file only filters output: `bNavTrace` and `?LookDirLog` still decide whether their work runs. `?LogAreas=combat,nav` on the map URL (or `all`, `none`) replaces the ini areas for one match, forces logging on and works without `bLogMasterIni`. Lines the playtest runner reads (`PLAYTEST_*`, `BOT_DEATH`, `TRADER_SKIP`, `SHOP_REMOTE` and every `*_CONFIG` line) are always on while logging is on. The start line `LOG_CONFIG source=ini|url|default logall=.. areas=..` shows what is active. The constant `LOG_WHEN_NO_MASTER_INI` (now true) sets what happens without `bLogMasterIni`.
 
 ## Docs before every push
 
